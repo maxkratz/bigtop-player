@@ -30,7 +30,9 @@ jobs:
   core:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # Private copies (the dev repo) leave the macOS runner out to save CI minutes. A job-level
+        # `if` cannot see the matrix and would skip every OS, so the list itself drops macOS there.
+        os: ${{ fromJSON(github.event.repository.private && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -82,7 +84,9 @@ jobs:
   io:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # Private copies (the dev repo) leave the macOS runner out to save CI minutes. A job-level
+        # `if` cannot see the matrix and would skip every OS, so the list itself drops macOS there.
+        os: ${{ fromJSON(github.event.repository.private && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -139,7 +143,9 @@ jobs:
   app:
     strategy:
       matrix:
-        os: [windows-latest, macos-latest]
+        # Private copies (the dev repo) leave the macOS runner out to save CI minutes. A job-level
+        # `if` cannot see the matrix and would skip every OS, so the list itself drops macOS there.
+        os: ${{ fromJSON(github.event.repository.private && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
