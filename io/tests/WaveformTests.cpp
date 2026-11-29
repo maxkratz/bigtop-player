@@ -114,6 +114,10 @@ TEST_CASE("a missing or corrupt file, or a cancelled read, gives empty peaks") {
     const auto bad = tmp.dir.getChildFile("bad.flac");
     REQUIRE(bad.replaceWithText("not audio at all"));
     REQUIRE(readPeaks(bad).min.empty());
+    // A folder opens as a never-ending empty stream on macOS and Linux; reading it used to hang.
+    const auto folder = tmp.dir.getChildFile("folder.flac");
+    REQUIRE(folder.getChildFile("keep.txt").create().wasOk());
+    REQUIRE(readPeaks(folder).min.empty());
 
     const auto f = tmp.dir.getChildFile("sine.flac");
     writeSine(f, 48000, 48000);

@@ -14,6 +14,9 @@ constexpr int kBlockFrames = 1 << 16;  // 1.4 s at 48 kHz: few reads, and the ca
 }  // namespace
 
 Peaks readPeaks(const juce::File& flac, const std::atomic<bool>* cancel) {
+    // Only a regular file: a folder opens as a stream that never ends on macOS and Linux,
+    // and JUCE's FLAC reader then waits for data forever.
+    if (!flac.existsAsFile()) return {};
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     const std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(flac));

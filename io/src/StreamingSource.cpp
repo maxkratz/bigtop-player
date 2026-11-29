@@ -151,6 +151,9 @@ StreamingSourceProvider::~StreamingSourceProvider() = default;
 
 std::shared_ptr<const StreamingSourceProvider::Head> StreamingSourceProvider::loadHead(const juce::File& file,
                                                                                       int64_t startFrame) {
+    // Only a regular file: on macOS and Linux a folder opens as a stream whose reads return
+    // nothing but never reach its end, and JUCE's FLAC reader then waits for data forever.
+    if (!file.existsAsFile()) return nullptr;
     std::unique_ptr<juce::AudioFormatReader> r(formats_.createReaderFor(file));
     // A file at another rate would play at the wrong speed: treat it as unusable.
     if (r == nullptr || r->sampleRate != kEngineSampleRate || r->lengthInSamples < 0 || r->numChannels < 1)
@@ -204,6 +207,8 @@ SoundSource* StreamingSourceProvider::sourceFor(VoiceKey key, FileId file, int64
         const std::shared_ptr<const Head>& head = it->second;
         std::unique_ptr<juce::BufferingAudioReader> tail;
         if (head->end() < head->length) {
+            // A folder in its place would hang the reader (see loadHead()).
+            if (!head->file.existsAsFile()) return nullptr;
             std::unique_ptr<juce::AudioFormatReader> r(formats_.createReaderFor(head->file));
             // Gone or replaced since the head was loaded: the tail would not fit the head.
             if (r == nullptr || r->lengthInSamples != head->length) return nullptr;

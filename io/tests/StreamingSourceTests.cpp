@@ -271,6 +271,21 @@ TEST_CASE("Streaming: a file missing from audio/ gives nullptr, not a crash") {
     CHECK(controller.go(0.0) == GoResult::MissingFile);
 }
 
+// On macOS and Linux a folder opens as a never-ending empty stream; reading it used to hang.
+TEST_CASE("Streaming: a folder where the file should be gives nullptr, not a hang") {
+    Fixture fx;
+    Show show = fx.show;
+    REQUIRE(fx.tmp.dir.getChildFile("audio/folder.flac/keep.txt").create().wasOk());
+    show.files.push_back({7, "audio/folder.flac", 0.0, ""});
+    Sound folder;
+    folder.file = 7;
+    show.steps.insert(show.steps.begin(), makeStep(3, show.settings, folder));
+    fx.provider->setShow(show);
+    CHECK(fx.provider->fileUsable(1));
+    CHECK_FALSE(fx.provider->fileUsable(7));
+    CHECK(fx.provider->sourceFor(3, 7, 0) == nullptr);
+}
+
 namespace {
 
 /// Tail block 20 of the fixture (frames 655360..688128), a stretch the head
