@@ -136,7 +136,10 @@ jobs:
       - run: ./build/core/bigtop_core_tests
 
   app:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
       # The fetched dependency sources (JUCE, Catch2, json, r8brain) come from the cache, so
@@ -147,10 +150,17 @@ jobs:
             build/_deps/*-src
             build/_deps/*-subbuild
           # The generator is part of the key: a cached sub-build only works with the one that made it.
-          key: deps-${{ github.job }}-${{ runner.os }}-${{ runner.os == 'Windows' && 'ninja' || 'make' }}-${{ hashFiles('CMakeLists.txt') }}
-          restore-keys: deps-${{ github.job }}-${{ runner.os }}-${{ runner.os == 'Windows' && 'ninja' || 'make' }}-
+          # Both app runners use Ninja Multi-Config (below), so the key always says ninja here.
+          key: deps-${{ github.job }}-${{ runner.os }}-ninja-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: deps-${{ github.job }}-${{ runner.os }}-ninja-
       - *msvc-env
       - *ninja
+      # macOS builds Debug and Release in one tree as well, so it uses Ninja Multi-Config too:
+      # Makefiles are single-config and would ignore --config. Homebrew has Ninja if the image lacks it.
+      - if: runner.os == 'macOS'
+        run: |
+          command -v ninja >/dev/null || brew install ninja
+          echo "CMAKE_GENERATOR=Ninja Multi-Config" >> "$GITHUB_ENV"
       - *compiler-cache
       - *compiler-launcher
       # A release-candidate tag (v0.2.0-rc1) puts its suffix into the version the app reports.
@@ -166,12 +176,19 @@ jobs:
       - run: cmake --build build --config Release --target bigtop_app
       # The docs screenshots must still render (exit code only; the PNGs are not compared). No audio device is used.
       - name: Render the docs screenshots
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "build/app/bigtop_app_artefacts/Release/Bigtop Player.exe" -ArgumentList "--docs-screenshots", "$env:RUNNER_TEMP/docs-images" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "docs screenshots failed with exit code $($p.ExitCode)" }
+      # On macOS the executable inside the bundle is started directly, so its exit code fails the step.
+      - name: Render the docs screenshots
+        if: runner.os == 'macOS'
+        run: |
+          "build/app/bigtop_app_artefacts/Release/Bigtop Player.app/Contents/MacOS/Bigtop Player" --docs-screenshots "$RUNNER_TEMP/docs-images"
       # The runtime is linked statically (top-level CMakeLists.txt); fail if a VC runtime DLL sneaks back in.
       - name: Check the exe needs no VC runtime
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
@@ -180,19 +197,27 @@ jobs:
           $deps
           if ($deps -match '(?i)vcruntime|msvcp') { throw 'exe depends on the VC runtime DLLs' }
       # Only main and release tags publish a download; other branches stop after the build.
-      # The zip holds the exe only (no .pdb or import libs).
+      # The Windows zip holds the exe only (no .pdb or import libs).
       - name: Collect the Windows app
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        if: runner.os == 'Windows' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist | Out-Null
           Copy-Item "build/app/bigtop_app_artefacts/Release/Bigtop Player.exe" dist -ErrorAction Stop
           "SHORT_SHA=$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_ENV
+      # The macOS download holds the .app bundle, zipped by ditto: it keeps the bundle's symlinks
+      # and the executable bit, which upload-artifact's own zip would lose. The bundle is not signed.
+      - name: Collect the macOS app
+        if: runner.os == 'macOS' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        run: |
+          mkdir dist
+          ditto -c -k --keepParent "build/app/bigtop_app_artefacts/Release/Bigtop Player.app" "dist/Bigtop Player.app.zip"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       # upload-artifact serves the folder as one zip download.
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         with:
-          name: BigtopPlayer-windows-${{ env.SHORT_SHA }}
+          name: BigtopPlayer-${{ runner.os == 'Windows' && 'windows' || 'macos' }}-${{ env.SHORT_SHA }}
           path: dist
           if-no-files-found: error
 
