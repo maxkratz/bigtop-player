@@ -5,7 +5,7 @@ name: CI
 # break a job. Tag pushes ignore path filters, so every release is still built.
 on:
   push:
-    branches: [main]
+    branches: [main, 'testing/**']
     tags: ['v*']
     paths-ignore:
       - '**.md'
@@ -30,7 +30,7 @@ jobs:
   core:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -53,7 +53,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: echo "CMAKE_GENERATOR=Ninja Multi-Config" >> "$GITHUB_ENV"
-      # Compiled objects come from ccache (Linux) or sccache (Windows). Both key on the
+      # Compiled objects come from ccache (Linux and macOS) or sccache (Windows). Both key on the
       # preprocessed source and the flags, so a changed file or header is always rebuilt.
       # Release tags build from scratch.
       - &compiler-cache
