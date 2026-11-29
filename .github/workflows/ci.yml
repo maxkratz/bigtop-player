@@ -76,7 +76,8 @@ jobs:
           LAUNCHER: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }}
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
       - run: cmake --build build --config Debug
-      - run: ctest --test-dir build -C Debug --output-on-failure
+      # --timeout: a hung test fails after 5 minutes instead of holding the runner until the job limit.
+      - run: ctest --test-dir build -C Debug --timeout 300 --output-on-failure
 
   io:
     strategy:
@@ -106,7 +107,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DBIGTOP_BUILD_IO=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
       - run: cmake --build build --config Debug
-      - run: ctest --test-dir build -C Debug --output-on-failure
+      - run: ctest --test-dir build -C Debug --timeout 300 --output-on-failure
 
   tsan:
     runs-on: ubuntu-latest
@@ -171,7 +172,7 @@ jobs:
           cmake -B build -DBIGTOP_BUILD_APP=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON -DBIGTOP_VERSION_SUFFIX="$suffix"
       - run: cmake --build build --config Debug
       # The windowless GUI tests (app/tests); no window, audio device or packet. A CRT assert ends the exe with code 3, never a dialog.
-      - run: ctest --test-dir build -C Debug -R "^app:" --output-on-failure
+      - run: ctest --test-dir build -C Debug --timeout 300 -R "^app:" --output-on-failure
       # The shipped exe is Release; its warnings and optimiser-only errors show only here.
       - run: cmake --build build --config Release --target bigtop_app
       # The docs screenshots must still render (exit code only; the PNGs are not compared). No audio device is used.
