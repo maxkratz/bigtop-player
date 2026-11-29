@@ -230,7 +230,7 @@ jobs:
       - run: doxygen Doxyfile
       - run: bash tools/tests/release-notes-test.sh
 
-  # A v* tag in the public repository becomes a GitHub Release with the Windows zip.
+  # A v* tag in the public repository becomes a GitHub Release with the Windows and macOS zips.
   # Private copies of this workflow skip it, so a tag there publishes nothing.
   # It waits for every test job, so a red test blocks the release.
   release:
@@ -247,17 +247,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: BigtopPlayer-windows-*
-          path: dist
+          path: dist/windows
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: BigtopPlayer-macos-*
+          path: dist/macos
           merge-multiple: true
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip="BigtopPlayer-windows-${GITHUB_REF_NAME}.zip"
-          (cd dist && zip -q "../$zip" "Bigtop Player.exe")
+          (cd dist/windows && zip -q "../../$zip" "Bigtop Player.exe")
+          # The macOS artifact already holds the ditto zip of the .app bundle (app job); it only gets its release name.
+          maczip="BigtopPlayer-macos-${GITHUB_REF_NAME}.zip"
+          cp "dist/macos/Bigtop Player.app.zip" "$maczip"
           # A tag with a "-" (v0.2.0-rc1) is a release candidate: a prerelease, so "latest" stays the last final release.
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
           # Hand-written notes plus the feat/fix titles since the last release; no notes file, no release.
           bash tools/release-notes.sh "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" "$zip" --repo "$GITHUB_REPOSITORY" --notes-file notes.md $pre
+          gh release create "$GITHUB_REF_NAME" "$zip" "$maczip" --repo "$GITHUB_REPOSITORY" --notes-file notes.md $pre

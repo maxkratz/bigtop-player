@@ -41,7 +41,17 @@ More, in plain words: see the [wiki pages](docs/wiki/Home.md).
 
 ## Download
 
-Get the Windows ZIP from the [Releases page](https://github.com/bigtop-player/bigtop-player/releases), unzip it into any folder and start `Bigtop Player.exe`. There is nothing to install: the exe is a single file. Your shows and settings are not in the ZIP; they stay where you choose them during project setup.
+Each release on the [Releases page](https://github.com/bigtop-player/bigtop-player/releases) has a ZIP for Windows and one for macOS.
+Your shows and settings are not in the ZIP; they stay where you choose them during project setup.
+
+**Windows:** get `BigtopPlayer-windows-<version>.zip`, unzip it into any folder and start `Bigtop Player.exe`.
+There is nothing to install: the exe is a single file.
+
+**macOS (Apple Silicon):** get `BigtopPlayer-macos-<version>.zip`, unzip it and move `Bigtop Player.app` into your Applications folder.
+The app is not signed by Apple, so macOS blocks it the first time you open it.
+To allow it, open System Settings > Privacy & Security, scroll down to the message about Bigtop Player and click Open Anyway.
+On macOS 14 and older, right-clicking the app and choosing Open also works.
+For m4a, AAC, Opus and WMA import, install ffmpeg with `brew install ffmpeg`; Bigtop Player also finds it in Homebrew's folders when started from Finder.
 
 ## Build from source
 
