@@ -5,7 +5,7 @@ name: CI
 # break a job. Tag pushes ignore path filters, so every release is still built.
 on:
   push:
-    branches: [main]
+    branches: [main, testing/**]
     tags: ['v*']
     paths-ignore:
       - '**.md'
